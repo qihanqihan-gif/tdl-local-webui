@@ -16,7 +16,7 @@
 - 本地地址：`http://127.0.0.1:17321/`
 - tdl：`0.20.3`，commit `9359aa2`，Go `1.25.8 windows/amd64`
 - tdl EXE SHA-256：`e451a5d78b1dc94c436aba7245efbc7ac95deef1aacc9a014d3dc055a87c6169`
-- 已生成朋友测试包：`dist/TG本地媒体下载器-v0.4.0-windows-x64.zip`
+- 已生成朋友测试包：`dist/TG本地媒体下载器-v0.4.1-windows-x64.zip`
 - 测试包 SHA-256：`24a8bdee1efab4f3a1080421ef5b14459e22d43eb89e021e744cf576fdf28b58`
 - 包内 20 个清单文件已复算通过，并从白名单暂存目录在隔离端口成功启动。
 
@@ -202,7 +202,7 @@ P1 完成定义：新用户不看终端即可登录、下载、退出并重新�
 
 ```powershell
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass `
-  -File .\packaging\Build-Portable.ps1 -Version 0.4.0
+  -File .\packaging\Build-Portable.ps1 -Version 0.4.1
 ```
 
 输出位于 `dist`，同时生成 ZIP SHA-256 sidecar。打包脚本采用明确白名单复制，并扫描已知本机信息；不要改为“压缩整个工作区”。

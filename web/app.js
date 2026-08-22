@@ -386,6 +386,8 @@
     updateScope();
     updateLoginGuide();
     try {
+      const health = await api('/api/health');
+      $('serverAddress').textContent = `127.0.0.1:${health.port}`;
       const result = await api('/api/config');
       applyConfig(result.config);
       await pollStatus();

@@ -19,5 +19,9 @@ if errorlevel 1 (
   exit /b 1
 )
 
+echo.
+echo 启动成功；后台只在本机运行。此窗口将在 2 秒后关闭。
+timeout /t 2 /nobreak >nul
+
 endlocal
 exit /b 0

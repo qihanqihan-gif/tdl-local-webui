@@ -1,6 +1,6 @@
 ﻿param(
     [ValidatePattern('^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$')]
-    [string]$Version = '0.1.0'
+    [string]$Version = '0.4.1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +30,7 @@ $requiredFiles = @(
     'bin\tdl.exe',
     'app\Start-WebUI.ps1',
     'app\Stop-WebUI.ps1',
+    'app\Instance.ps1',
     'app\WebServer.ps1',
     'app\Login-Telegram.ps1',
     'app\Invoke-TdlPlan.ps1',
@@ -72,6 +73,7 @@ $copyMap = [ordered]@{
     'bin\tdl.exe' = 'bin\tdl.exe'
     'app\Start-WebUI.ps1' = 'app\Start-WebUI.ps1'
     'app\Stop-WebUI.ps1' = 'app\Stop-WebUI.ps1'
+    'app\Instance.ps1' = 'app\Instance.ps1'
     'app\WebServer.ps1' = 'app\WebServer.ps1'
     'app\Login-Telegram.ps1' = 'app\Login-Telegram.ps1'
     'app\Invoke-TdlPlan.ps1' = 'app\Invoke-TdlPlan.ps1'

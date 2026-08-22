@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$')]
-    [string]$Version = '0.4.0-ci'
+    [string]$Version = '0.4.1-ci'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +27,8 @@ Assert-True ($LASTEXITCODE -eq 0) 'Worker integration tests failed.'
 Assert-True ($LASTEXITCODE -eq 0) 'Worker argument-integrity regression tests failed.'
 & $powershellExe -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-LogWindowUnblock.ps1')
 Assert-True ($LASTEXITCODE -eq 0) 'Log-window-does-not-block-frontend regression tests failed.'
+& $powershellExe -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-InstanceIsolation.ps1')
+Assert-True ($LASTEXITCODE -eq 0) 'WebUI instance-isolation regression tests failed.'
 
 $sourceCmdFiles = @(Get-ChildItem -LiteralPath $workspace -Filter '*.cmd' -File)
 Assert-True ($sourceCmdFiles.Count -eq 2) 'Expected exactly two source cmd launchers.'
@@ -110,6 +112,8 @@ try {
         if ($serverProcess.HasExited) { break }
     }
     Assert-True ($null -ne $health -and $health.ok) 'Isolated packaged WebUI did not start.'
+    Assert-True (-not [string]::IsNullOrWhiteSpace([string]$health.instanceId)) 'Packaged WebUI did not expose an instance id.'
+    Assert-True ([int]$health.port -eq $port) 'Packaged WebUI reported the wrong port.'
 
     $tokenPath = Join-Path $verifyRoot 'data\webui.token'
     Assert-True (Test-Path -LiteralPath $tokenPath -PathType Leaf) 'Mutation token was not created.'

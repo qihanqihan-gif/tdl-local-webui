@@ -11,6 +11,7 @@ $webRoot = Join-Path $workspace 'web'
 $tdlExe = Join-Path $workspace 'bin\tdl.exe'
 $workerScript = Join-Path $PSScriptRoot 'Invoke-TdlPlan.ps1'
 $progressScript = Join-Path $PSScriptRoot 'Progress.ps1'
+$instanceScript = Join-Path $PSScriptRoot 'Instance.ps1'
 $loginScript = Join-Path $PSScriptRoot 'Login-Telegram.ps1'
 $configPath = Join-Path $workspace 'config.json'
 $storagePath = Join-Path $workspace 'data\tdl'
@@ -23,6 +24,7 @@ $appearanceSettingsPath = Join-Path $appearancePath 'settings.json'
 $defaultOutputPath = Join-Path $workspace 'downloads'
 $tokenPath = Join-Path $dataPath 'webui.token'
 $pidPath = Join-Path $dataPath 'webui.pid'
+$portPath = Join-Path $dataPath 'webui.port'
 $loginStatePath = Join-Path $dataPath 'login-state.json'
 $taskStatePath = Join-Path $dataPath 'task-state.json'
 $namespace = 'tg-local-v1'
@@ -33,21 +35,21 @@ foreach ($directory in @($webRoot,$storagePath,$exportsPath,$logsPath,$dataPath,
 
 $logWindowScript = Join-Path $PSScriptRoot 'Run-WorkerWithLogWindow.ps1'
 
-foreach ($requiredFile in @($tdlExe,$workerScript,$progressScript,$loginScript,$logWindowScript,(Join-Path $webRoot 'index.html'),(Join-Path $webRoot 'app.js'),(Join-Path $webRoot 'style.css'))) {
+foreach ($requiredFile in @($tdlExe,$workerScript,$progressScript,$instanceScript,$loginScript,$logWindowScript,(Join-Path $webRoot 'index.html'),(Join-Path $webRoot 'app.js'),(Join-Path $webRoot 'style.css'))) {
     if (-not (Test-Path -LiteralPath $requiredFile -PathType Leaf)) {
         throw "缺少 WebUI 必需文件：$requiredFile"
     }
 }
 
 . $progressScript
+. $instanceScript
+$instanceId = Get-TgWorkspaceInstanceId $workspace
 
 $randomBytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($randomBytes)
 $rng.Dispose()
 $serverToken = [Convert]::ToBase64String($randomBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-[System.IO.File]::WriteAllText($tokenPath,$serverToken,[System.Text.UTF8Encoding]::new($false))
-[System.IO.File]::WriteAllText($pidPath,[string]$PID,[System.Text.UTF8Encoding]::new($false))
 
 $script:DownloadProcess = $null
 $script:CurrentStdout = $null
@@ -549,10 +551,14 @@ function Get-ConfigObject {
 
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
-$listener.Start()
-Write-Output "TG WebUI listening on http://127.0.0.1:$Port/"
 
 try {
+    $listener.Start()
+    [System.IO.File]::WriteAllText($tokenPath,$serverToken,[System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($pidPath,[string]$PID,[System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($portPath,[string]$Port,[System.Text.UTF8Encoding]::new($false))
+    Write-Output "TG WebUI listening on http://127.0.0.1:$Port/"
+
     while ($listener.IsListening -and -not $script:ShutdownRequested) {
         $context = $listener.GetContext()
         try {
@@ -574,7 +580,7 @@ try {
                 $bytes = [System.IO.File]::ReadAllBytes($backgroundPath)
                 Send-Bytes $context $bytes (Get-ImageContentType $bytes)
             } elseif ($method -eq 'GET' -and $path -eq '/api/health') {
-                Send-Json $context ([ordered]@{ok=$true;version='0.4.0'})
+                Send-Json $context ([ordered]@{ok=$true;version='0.4.1';instanceId=$instanceId;port=$Port;pid=$PID})
             } elseif ($method -eq 'GET' -and $path -eq '/api/config') {
                 Send-Json $context ([ordered]@{ok=$true;config=(Get-ConfigObject)})
             } elseif ($method -eq 'GET' -and $path -eq '/api/status') {
@@ -657,6 +663,7 @@ try {
 } finally {
     if ($listener.IsListening) { $listener.Stop() }
     $listener.Close()
-    if (Test-Path -LiteralPath $tokenPath) { Remove-Item -LiteralPath $tokenPath -Force -ErrorAction SilentlyContinue }
-    if (Test-Path -LiteralPath $pidPath) { Remove-Item -LiteralPath $pidPath -Force -ErrorAction SilentlyContinue }
+    if ((Test-Path -LiteralPath $tokenPath) -and (Get-Content -LiteralPath $tokenPath -Raw -ErrorAction SilentlyContinue) -eq $serverToken) { Remove-Item -LiteralPath $tokenPath -Force -ErrorAction SilentlyContinue }
+    if ((Test-Path -LiteralPath $pidPath) -and (Get-Content -LiteralPath $pidPath -Raw -ErrorAction SilentlyContinue) -eq [string]$PID) { Remove-Item -LiteralPath $pidPath -Force -ErrorAction SilentlyContinue }
+    if ((Test-Path -LiteralPath $portPath) -and (Get-Content -LiteralPath $portPath -Raw -ErrorAction SilentlyContinue) -eq [string]$Port) { Remove-Item -LiteralPath $portPath -Force -ErrorAction SilentlyContinue }
 }
