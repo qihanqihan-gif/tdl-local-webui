@@ -1,0 +1,23 @@
+* text=auto
+
+# cmd.exe can misparse LF-only batch files. Keep Windows launchers on CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Source and documentation use stable LF endings.
+*.ps1 text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Do not rewrite bundled binaries and image assets.
+*.exe binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary

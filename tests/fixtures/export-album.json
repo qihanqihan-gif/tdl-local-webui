@@ -1,0 +1,50 @@
+{
+  "id": 123,
+  "messages": [
+    {
+      "id": 101,
+      "type": "message",
+      "file": "photo-a.jpg",
+      "text": "示例相册标题",
+      "raw": {
+        "ID": 101,
+        "Message": "示例相册标题",
+        "GroupedID": 9001,
+        "Media": { "Photo": { "ID": 1, "Sizes": [ { "Type": "x", "W": 800, "H": 600, "Size": 102400 } ] } }
+      }
+    },
+    {
+      "id": 102,
+      "type": "message",
+      "file": "photo-b.jpg",
+      "raw": {
+        "ID": 102,
+        "Message": "",
+        "GroupedID": 9001,
+        "Media": { "Photo": { "ID": 2, "Sizes": [ { "Type": "y", "W": 1280, "H": 960, "Sizes": [ 51200, 153600 ] } ] } }
+      }
+    },
+    {
+      "id": 103,
+      "type": "message",
+      "file": "clip.mp4",
+      "raw": {
+        "ID": 103,
+        "Message": "",
+        "GroupedID": 9001,
+        "Media": { "Document": { "ID": 3, "MimeType": "video/mp4", "Size": 1048576 } }
+      }
+    },
+    {
+      "id": 110,
+      "type": "message",
+      "file": "unrelated.jpg",
+      "raw": {
+        "ID": 110,
+        "Message": "另一条消息",
+        "GroupedID": 0,
+        "Media": { "Photo": { "ID": 4, "Sizes": [ { "Type": "x", "W": 800, "H": 600, "Size": 204800 } ] } }
+      }
+    }
+  ]
+}

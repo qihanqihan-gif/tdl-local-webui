@@ -1,0 +1,14 @@
+{
+  "outputDirectory": "",
+  "proxy": "",
+  "pool": 8,
+  "threads": 8,
+  "concurrentFiles": 3,
+  "autoOrganize": true,
+  "safetyMode": true,
+  "smartNaming": true,
+  "inspectLinks": true,
+  "skipSame": true,
+  "groupAlbums": true,
+  "takeout": false
+}

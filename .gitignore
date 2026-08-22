@@ -1,0 +1,27 @@
+# Telegram sessions and downloader state (sensitive)
+data/
+config.json
+
+# User downloads, exports, and local logs
+downloads/
+exports/
+logs/
+
+# Audit/package intermediates
+_audit_sources/
+_reasonix_work/
+_package_temp/
+dist/
+.playwright-cli/
+_verify_*/
+
+# Synthetic command-line dump accidentally created by argument diagnostics
+/--storage
+
+# PowerShell and Windows noise
+*.tmp
+*.zip
+*.tar.gz
+Thumbs.db
+desktop.ini
+.DS_Store

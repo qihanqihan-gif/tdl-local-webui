@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="tg-local-token" content="__TG_LOCAL_TOKEN__">
+  <title>TG 本地媒体下载器</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <main class="shell">
+    <header class="hero">
+      <div>
+        <div class="eyebrow">TELEGRAM · LOCAL TOOLKIT</div>
+        <h1>TG 本地媒体下载器</h1>
+        <p>粘贴消息链接即可尝试下载视频或大文件，也支持整频道批量抓取。</p>
+      </div>
+      <div class="hero-side">
+        <div class="hero-status">
+          <span class="local-dot"></span>
+          <div><strong>仅本机</strong><small>127.0.0.1</small></div>
+        </div>
+        <div class="appearance-actions" aria-label="界面外观">
+          <label class="appearance-button" for="backgroundFile">
+            <input id="backgroundFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <span>选择背景图</span>
+          </label>
+          <button id="clearBackgroundButton" type="button" class="appearance-button muted">恢复默认</button>
+        </div>
+        <small class="appearance-note">图片仅保存在本机，不会进入发布包</small>
+        <details class="appearance-settings">
+          <summary>调节毛玻璃参数</summary>
+          <div class="appearance-settings-grid">
+            <label><span>面板透明度 <b id="panelOpacityValue">76%</b></span><input id="panelOpacity" type="range" min="45" max="95" value="76"></label>
+            <label><span>模糊强度 <b id="glassBlurValue">22px</b></span><input id="glassBlur" type="range" min="0" max="40" value="22"></label>
+            <label><span>背景遮罩 <b id="backgroundDimValue">62%</b></span><input id="backgroundDim" type="range" min="20" max="90" value="62"></label>
+            <button id="resetAppearanceButton" type="button">恢复推荐参数</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <section class="quick-card">
+      <div class="step-number">01</div>
+      <div class="quick-copy">
+        <strong id="loginStatusTitle">正在检查 Telegram 登录状态</strong>
+        <span id="loginStatusText">登录态只保存在工作区的 <code>data\tdl</code>。</span>
+      </div>
+      <select id="loginMethod" aria-label="登录方式">
+        <option value="desktop">读取当前 Telegram Desktop</option>
+        <option value="qr">二维码登录</option>
+        <option value="code">手机号 + 验证码</option>
+      </select>
+      <button id="loginButton" class="button secondary">重新登录 / 切换账号</button>
+      <div class="login-detail">
+        <p id="loginGuide"></p>
+        <div class="connection-fields">
+          <label class="connection-field proxy-field">
+            <span>Telegram 连接代理（无法直连时填写）</span>
+            <input id="proxy" type="text" placeholder="例如 http://127.0.0.1:7891">
+            <small>需包含 <code>http://</code> 或 <code>socks5://</code>；登录和下载共用此设置。</small>
+          </label>
+          <label id="desktopPathField" class="connection-field desktop-path-field">
+            <span>Telegram Desktop 位置（标准安装可不填）</span>
+            <input id="desktopPath" type="text" placeholder="例如 D:\Telegram Desktop；也可直接填 tdata 目录">
+            <small>仅“读取当前桌面端”使用，不会写死当前电脑的用户名。</small>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace-grid">
+      <section class="panel form-panel">
+        <div class="panel-heading">
+          <div><span class="section-kicker">DOWNLOAD SOURCE</span><h2>选择下载内容</h2></div>
+          <span class="hint-chip">tdl v0.20.3</span>
+        </div>
+
+        <div class="mode-switch" role="radiogroup" aria-label="下载模式">
+          <label class="mode-option active" id="linksModeLabel">
+            <input type="radio" name="mode" value="links" checked>
+            <span><b>消息链接</b><small>单条或多条，最快捷</small></span>
+          </label>
+          <label class="mode-option" id="channelModeLabel">
+            <input type="radio" name="mode" value="channel">
+            <span><b>整频道 / 群组</b><small>先扫描，再批量下载</small></span>
+          </label>
+        </div>
+
+        <label class="field">
+          <span id="targetLabel">Telegram 消息链接</span>
+          <textarea id="target" rows="5" placeholder="每行一条，例如：&#10;https://t.me/channelname/123&#10;https://t.me/c/1234567890/456"></textarea>
+          <small id="targetHelp">账号必须能在 Telegram 客户端中打开这条消息。支持视频、图片、音频和文档。</small>
+        </label>
+
+        <div id="scopeFields" class="field-row hidden">
+          <label class="field">
+            <span>扫描范围</span>
+            <select id="scopeMode">
+              <option value="all">全部媒体</option>
+              <option value="last">最新 N 条媒体</option>
+              <option value="id">消息 ID 范围</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>范围值</span>
+            <input id="scopeValue" type="text" placeholder="例如 100 或 100,500" disabled>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="panel-heading compact">
+          <div><span class="section-kicker">OUTPUT & SPEED</span><h2>保存与速度</h2></div>
+        </div>
+
+        <label class="field">
+          <span>本地保存目录</span>
+          <div class="input-action">
+            <input id="outputDirectory" type="text">
+            <button id="openFolderButton" type="button" class="button ghost">打开目录</button>
+          </div>
+        </label>
+
+        <div class="field-row three">
+          <label class="field"><span>连接池</span><input id="pool" type="number" min="1" max="64" value="8"></label>
+          <label class="field"><span>单文件线程</span><input id="threads" type="number" min="1" max="64" value="8"></label>
+          <label class="field"><span>并发文件</span><input id="concurrentFiles" type="number" min="1" max="16" value="3"></label>
+        </div>
+
+        <label class="field top-gap"><span>扩展名白名单（可空）</span><input id="extensions" type="text" placeholder="mp4,mkv,jpg,pdf"></label>
+
+        <div class="checks">
+          <label><input id="autoOrganize" type="checkbox" checked><span>按频道 / 链接来源自动建文件夹</span></label>
+          <label><input id="smartNaming" type="checkbox" checked><span>消息正文优先命名（原文件名兜底）</span></label>
+          <label><input id="inspectLinks" type="checkbox" checked><span>下载前分析文件清单（最多 40 条链接）</span></label>
+          <label><input id="safetyMode" type="checkbox" checked><span>批量保护（空间预检、节流、失败重试）</span></label>
+          <label><input id="skipSame" type="checkbox" checked><span>跳过同名同大小</span></label>
+          <label><input id="groupAlbums" type="checkbox" checked><span>补全相册内容</span></label>
+          <label><input id="takeout" type="checkbox"><span>大量导出模式</span></label>
+        </div>
+
+        <div class="actions">
+          <button id="startButton" type="button" class="button primary">开始下载</button>
+          <button id="stopButton" type="button" class="button danger" disabled>停止任务</button>
+        </div>
+        <p id="formError" class="form-error" role="alert"></p>
+      </section>
+
+      <aside class="panel activity-panel">
+        <div class="panel-heading">
+          <div><span class="section-kicker">LIVE ACTIVITY</span><h2>运行状态</h2></div>
+          <span id="statusBadge" class="status-badge idle">就绪</span>
+        </div>
+
+        <section class="transfer-card" aria-label="任务总进度">
+          <div class="transfer-heading">
+            <div><small id="progressBasis">等待任务</small><strong id="progressPhase">尚未开始下载</strong></div>
+            <span id="overallPercent">0%</span>
+          </div>
+          <div class="progress-track overall-track"><div id="overallProgressBar" class="progress-fill"></div></div>
+          <div class="transfer-summary">
+            <span id="totalSizeText">总大小：等待计算</span>
+            <span id="downloadedSizeText">已下载：0 B</span>
+          </div>
+        </section>
+        <p id="progressWarning" class="progress-warning hidden"></p>
+
+        <div class="metric-grid">
+          <div><small>实时速度</small><strong id="speedText">0 B/s</strong></div>
+          <div><small>预计剩余</small><strong id="etaText">—</strong></div>
+          <div><small>文件进度</small><strong id="fileCountText">0 / 0</strong></div>
+        </div>
+
+        <section class="current-files">
+          <div class="current-files-heading"><span>任务文件清单</span><small id="discoveryText">等待发现媒体</small></div>
+          <div class="file-list-toolbar">
+            <span id="fileListSummary">尚无文件</span>
+            <select id="fileFilter" aria-label="筛选文件状态">
+              <option value="all">全部状态</option>
+              <option value="active">下载中 / 等待</option>
+              <option value="completed">已完成</option>
+              <option value="failed">失败</option>
+            </select>
+          </div>
+          <div id="currentItems" class="current-items" role="log" aria-live="polite"><div class="empty-progress">任务开始后会在这里保留全部已发现文件，而不是完成一个就消失。</div></div>
+          <small class="resize-hint">可拖动列表右下角调整高度；完成文件会继续保留。</small>
+        </section>
+
+        <div class="status-grid compact-status">
+          <div><small>后台服务</small><strong id="serverStatus">在线</strong></div>
+          <div><small>任务状态</small><strong id="taskStatus">未运行</strong></div>
+          <div class="wide"><small>保存位置</small><strong id="currentOutput">—</strong></div>
+        </div>
+
+        <details class="log-details">
+          <summary>排障详情 · 原始 tdl 日志</summary>
+          <div class="log-header"><span>仅在下载异常时查看</span><button id="clearLogButton" type="button">清空显示</button></div>
+          <pre id="logBox">等待任务…</pre>
+        </details>
+
+        <div class="privacy-note">
+          <strong>链接为什么能下载？</strong>
+          <p>链接只用来定位频道和消息 ID。真正读取文件的是你刚登录的 Telegram 账号，因此私有频道同样要求账号已加入并具有访问权。</p>
+        </div>
+
+        <button id="shutdownButton" type="button" class="shutdown-link">关闭本地后台服务</button>
+      </aside>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
