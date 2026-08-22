@@ -10,7 +10,9 @@ foreach ($dir in @('app','web')) {
     Copy-Item -LiteralPath (Join-Path $workspace $dir) -Destination (Join-Path $root $dir) -Recurse
 }
 New-Item -ItemType Directory -Path (Join-Path $root 'bin') | Out-Null
-Copy-Item -LiteralPath (Join-Path $workspace 'config.json') -Destination (Join-Path $root 'config.json')
+# Tests must not depend on the developer's ignored, machine-local config.json.
+# Start every isolated fixture from the tracked public template instead.
+Copy-Item -LiteralPath (Join-Path $workspace 'config.example.json') -Destination (Join-Path $root 'config.json')
 $compiler = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'C# compiler for the UI fixture was not found.' }
 & $compiler /nologo /target:exe "/out:$(Join-Path $root 'bin\tdl.exe')" (Join-Path $PSScriptRoot 'fixtures\MockTdl.cs')
