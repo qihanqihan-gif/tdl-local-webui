@@ -39,10 +39,10 @@ foreach ($cmdFile in $sourceCmdFiles) {
 }
 
 $ignoreText = [System.IO.File]::ReadAllText((Join-Path $workspace '.gitignore'))
-Assert-True ($ignoreText -match '(?m)^data/$') 'data/ is not ignored.'
-Assert-True ($ignoreText -match '(?m)^config\.json$') 'config.json is not ignored.'
+Assert-True ($ignoreText -match '(?m)^data/\r?$') 'data/ is not ignored.'
+Assert-True ($ignoreText -match '(?m)^config\.json\r?$') 'config.json is not ignored.'
 foreach ($path in @('downloads/','exports/','logs/','_audit_sources/','_reasonix_work/','_package_temp/','dist/','/--storage')) {
-    Assert-True ($ignoreText -match ('(?m)^' + [regex]::Escape($path) + '$')) "$path is not ignored."
+    Assert-True ($ignoreText -match ('(?m)^' + [regex]::Escape($path) + '\r?$')) "$path is not ignored."
 }
 
 $example = Get-Content -LiteralPath (Join-Path $workspace 'config.example.json') -Raw -Encoding UTF8 | ConvertFrom-Json
