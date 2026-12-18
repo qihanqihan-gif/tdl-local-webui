@@ -32,18 +32,27 @@ try {
 
     # 等下载完成（mock 约 1-2 秒）
     $terminal = $false
-    for ($i=0; $i -lt 30; $i++) {
+    $liveProgressSeen = $false
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    while ([DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 500
-        try { $s = Invoke-Api '/api/status'; if ($s.running -eq $false -and $s.state -in @('completed','failed','stopped')) { $terminal = $true; break } } catch { }
+        try {
+            $s = Invoke-Api '/api/status'
+            if ($s.running -and [long]$s.progress.downloadedBytes -gt 0) { $liveProgressSeen = $true }
+            if (-not $s.running -and $s.state -in @('completed','failed','stopped')) { $terminal = $true; break }
+        } catch { }
     }
-    if (-not $terminal) { throw 'task did not reach terminal state' }
+    if (-not $terminal -or $s.state -ne 'completed') {
+        throw "Mock download did not complete: $($s.state) / $($s.progress.phase) / $($s.exitCode). $($s.log)"
+    }
+    if (-not $liveProgressSeen) { throw 'The worker did not emit byte progress while still running.' }
 
     # 关键断言1：日志窗进程可能仍活着（我们不理会它），状态必须是 running=false
     $s = Invoke-Api '/api/status'
     if ($s.running) { throw "frontend still thinks a task is running: state=$($s.state)" }
 
     # 关键断言2：不关日志窗，直接开第二个任务，必须成功而不是报"已有下载任务正在运行"。
-    # start 返回可能读到旧状态文件（新 worker 尚未写首帧），所以轮询等待新 taskId 出现。
+    # start 必须立即返回新任务状态，即使新 worker 尚未写出第一帧。
     $result2 = $null
     try {
         $payload2 = $payload -replace 'Demo/101','Demo/103'
@@ -53,6 +62,7 @@ try {
         throw ("second start blocked by stale log window: " + $_.Exception.Message)
     }
     $task1 = [string]$s.progress.taskId
+    if (-not $result2.running -or -not $result2.progress.taskId -or [string]$result2.progress.taskId -eq $task1) { throw 'Second start returned stale state or released the live worker early.' }
     $newTaskSeen = $false
     for ($i=0; $i -lt 20; $i++) {
         Start-Sleep -Milliseconds 400

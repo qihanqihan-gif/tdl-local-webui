@@ -1,6 +1,6 @@
 # TG 本地媒体下载器
 
-面向 Windows 10/11 x64 的纯本地中文 WebUI Preview。下载核心使用未修改的开源项目 `iyear/tdl v0.20.3`，本项目提供本地网页界面、Windows 启动器、任务编排和安全的工作区隔离。本项目是非官方 tdl 前端，不隶属于 Telegram 或 tdl。
+面向 Windows 10/11 x64 的纯本地中文 WebUI Preview。下载核心使用未修改的开源项目 `iyear/tdl v0.20.4`，本项目提供本地网页界面、Windows 启动器、任务编排和安全的工作区隔离。本项目是非官方 tdl 前端，不隶属于 Telegram 或 tdl。
 
 当前包仅支持 Windows x64。Linux、macOS 和 Termux 虽有上游 tdl 二进制，但本项目控制层尚未完成跨平台迁移，不能直接使用此 ZIP。
 

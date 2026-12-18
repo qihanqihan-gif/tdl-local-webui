@@ -52,6 +52,7 @@ $rng.Dispose()
 $serverToken = [Convert]::ToBase64String($randomBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 
 $script:DownloadProcess = $null
+$script:LoginProcess = $null
 $script:CurrentStdout = $null
 $script:CurrentStderr = $null
 $script:CurrentOutput = $defaultOutputPath
@@ -59,6 +60,7 @@ $script:RunState = 'idle'
 $script:LastExitCode = $null
 $script:ShutdownRequested = $false
 $script:CurrentTaskState = $taskStatePath
+$script:CurrentTaskId = ''
 
 function Send-Bytes {
     param(
@@ -279,7 +281,10 @@ function Get-ChannelSourceName {
 
 function Get-ProgressState {
     if ($script:CurrentTaskState -and (Test-Path -LiteralPath $script:CurrentTaskState -PathType Leaf)) {
-        try { return Get-Content -LiteralPath $script:CurrentTaskState -Raw -Encoding UTF8 | ConvertFrom-Json }
+        try {
+            $saved = Get-Content -LiteralPath $script:CurrentTaskState -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $saved -and (-not $script:CurrentTaskId -or [string]$saved.taskId -eq $script:CurrentTaskId)) { return $saved }
+        }
         catch { }
     }
     return [ordered]@{schemaVersion=2;state=$script:RunState;phase='idle';phaseLabel='等待任务';expectedFiles=0;discoveredFiles=0;completedFiles=0;skippedFiles=0;handledFiles=0;failedFiles=0;downloadedBytes=0;totalBytes=0;speedBytesPerSecond=0;etaSeconds=$null;percent=0;totalKnown=$false;inventoryComplete=$false;progressBasis='files';currentItems=@();files=@();fileListTruncated=$false;retries=0;warnings=@()}
@@ -290,6 +295,7 @@ function Set-ProgressStateStatus {
     if (-not $script:CurrentTaskState -or -not (Test-Path -LiteralPath $script:CurrentTaskState -PathType Leaf)) { return }
     try {
         $saved = Get-Content -LiteralPath $script:CurrentTaskState -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($script:CurrentTaskId -and [string]$saved.taskId -ne $script:CurrentTaskId) { return }
         $saved.state = $State
         $saved.phase = $Phase
         $saved.phaseLabel = $Label
@@ -375,8 +381,17 @@ function Get-StatusObject {
         loginReady = $login.ready
         loginMethod = $login.method
         loginVerified = $login.verified
+        loginInProgress = (Test-LoginWindowActive)
         progress = Get-ProgressState
     }
+}
+
+function Test-LoginWindowActive {
+    if (-not $script:LoginProcess) { return $false }
+    if (-not $script:LoginProcess.HasExited) { return $true }
+    $script:LoginProcess.Dispose()
+    $script:LoginProcess = $null
+    return $false
 }
 
 function Stop-DownloadProcess {
@@ -393,6 +408,7 @@ function Start-DownloadPlan {
     param([object]$Body)
     Update-ProcessState
     if ($script:DownloadProcess) { throw '已有下载任务正在运行。' }
+    if (Test-LoginWindowActive) { throw '请先完成登录并关闭登录窗口，再开始下载。' }
 
     $mode = [string]$Body.mode
     if ($mode -notin @('channel','links')) { throw '下载模式无效。' }
@@ -518,7 +534,10 @@ function Start-DownloadPlan {
     $settings | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
 
     $planPath = Join-Path $dataPath "plan-$stamp.json"
-    [ordered]@{schemaVersion=3;taskId=$stamp;createdAt=(Get-Date).ToString('o');tdlExe=$tdlExe;statePath=$taskStatePath;outputDirectory=$outputDirectory;expectedFiles=if($mode -eq 'links'){$normalizedLinks.Count}else{0};initialWarnings=$initialWarnings;safetyMode=$safetyMode;maxRetries=2;steps=$steps} | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $planPath -Encoding UTF8
+    $plan = [ordered]@{schemaVersion=3;taskId=$stamp;createdAt=(Get-Date).ToString('o');tdlExe=$tdlExe;statePath=$taskStatePath;outputDirectory=$outputDirectory;expectedFiles=if($mode -eq 'links'){$normalizedLinks.Count}else{0};initialWarnings=$initialWarnings;safetyMode=$safetyMode;maxRetries=2;steps=$steps}
+    $plan | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $planPath -Encoding UTF8
+    Write-WorkerState (New-WorkerState $plan) $taskStatePath
+    $script:CurrentTaskId = $stamp
     $script:CurrentTaskState = $taskStatePath
     $script:CurrentStdout = Join-Path $logsPath "run-$stamp.log"
     $script:CurrentStderr = Join-Path $logsPath "run-$stamp-error.log"
@@ -580,7 +599,7 @@ try {
                 $bytes = [System.IO.File]::ReadAllBytes($backgroundPath)
                 Send-Bytes $context $bytes (Get-ImageContentType $bytes)
             } elseif ($method -eq 'GET' -and $path -eq '/api/health') {
-                Send-Json $context ([ordered]@{ok=$true;version='0.4.1';instanceId=$instanceId;port=$Port;pid=$PID})
+                Send-Json $context ([ordered]@{ok=$true;version='0.4.2';instanceId=$instanceId;port=$Port;pid=$PID})
             } elseif ($method -eq 'GET' -and $path -eq '/api/config') {
                 Send-Json $context ([ordered]@{ok=$true;config=(Get-ConfigObject)})
             } elseif ($method -eq 'GET' -and $path -eq '/api/status') {
@@ -610,6 +629,9 @@ try {
             } elseif ($method -eq 'POST' -and $path -eq '/api/login') {
                 Assert-MutationToken $request
                 $body = Read-JsonBody $request
+                Update-ProcessState
+                if ($script:DownloadProcess) { throw '下载任务仍在运行，请先等任务结束或停止任务。' }
+                if (Test-LoginWindowActive) { throw '已有 Telegram 登录窗口，请在原窗口操作。' }
                 $methodName = [string]$body.method
                 if ($methodName -notin @('qr','code','desktop')) { throw '登录方式无效。' }
                 $proxy = ([string]$body.proxy).Trim()
@@ -633,7 +655,7 @@ try {
                 $arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$loginScript`" -Method $methodName -Namespace $namespace"
                 if ($proxy) { $arguments += " -Proxy `"$proxy`"" }
                 if ($desktopPath) { $arguments += " -DesktopPath `"$desktopPath`"" }
-                Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -WorkingDirectory $workspace -WindowStyle Normal | Out-Null
+                $script:LoginProcess = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -WorkingDirectory $workspace -WindowStyle Normal -PassThru
                 Send-Json $context ([ordered]@{ok=$true;message='账号切换窗口已打开；当前账号已可用时无需重复操作。'})
             } elseif ($method -eq 'POST' -and $path -eq '/api/open-folder') {
                 Assert-MutationToken $request

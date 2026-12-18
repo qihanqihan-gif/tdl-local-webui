@@ -1,9 +1,9 @@
 Upstream: https://github.com/iyear/tdl
-Version: v0.20.3
-Release commit: 9359aa28ed7b423a9350f61e87ec38d7030e1e9c
+Version: v0.20.4
+Release commit: 9d7d49eef2bcb04da720c26e33598c49c68b9ddd
 Asset: tdl_Windows_64bit.zip
-Release URL: https://github.com/iyear/tdl/releases/tag/v0.20.3
-Archive SHA-256: a908fe0e8aef387e50f3861ddcbd4f47b9c915153845ab05017a66478c0c530b
+Release URL: https://github.com/iyear/tdl/releases/tag/v0.20.4
+Archive SHA-256: 3f219779c07a4be628c34491b9910c18a3b0a0ca0b0aa4f283bb83ab33b007c8
 
 The binary in bin/tdl.exe is an unmodified upstream release binary.
 tdl is licensed under AGPL-3.0; see LICENSE in this directory.

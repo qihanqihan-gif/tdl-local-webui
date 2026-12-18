@@ -253,9 +253,9 @@
     $('statusBadge').textContent = stateNames[state] || state;
     $('taskStatus').textContent = running ? `运行中 · PID ${status.serverPid}` : (stateNames[state] || '未运行');
     $('currentOutput').textContent = status.outputDirectory || '—';
-    $('startButton').disabled = running;
+    $('startButton').disabled = running || Boolean(status.loginInProgress);
     $('stopButton').disabled = !running;
-    $('loginButton').disabled = running;
+    $('loginButton').disabled = running || Boolean(status.loginInProgress);
     renderProgress(status.progress || {}, running || status.progress?.state === 'running');
     if (status.loginReady) {
       $('loginStatusTitle').textContent = status.loginVerified ? 'Telegram Desktop 账号已导入并验证' : 'Telegram 账号已导入';

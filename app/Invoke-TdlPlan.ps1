@@ -55,6 +55,20 @@ function Write-AppLog {
     }
 }
 
+function Get-TdlFailure {
+    param([string]$Line)
+
+    if ($Line -match 'Current database is used by another process|another process is using the database') {
+        return @{code='tdl-database-busy'; message='TDL 登录库正被占用。请结束其他下载或登录窗口后重试。'; terminal=$true}
+    }
+    if ($Line -match 'AUTH_KEY_UNREGISTERED|AUTH_KEY_DUPLICATED|SESSION_REVOKED|SESSION_EXPIRED|not logged in|please login first') {
+        return @{code='tdl-session-invalid'; message='TDL 的 Telegram 会话不可用，请重新登录后再下载。'; terminal=$true}
+    }
+    if ($Line -match 'i/o timeout|context deadline exceeded|connection refused|proxyconnect|retry limit reached|connectex') {
+        return @{code='tdl-connection-failed'; message='TDL 连接 Telegram 失败，请检查代理和网络。'; terminal=$false}
+    }
+}
+
 $stepIndex = 0
 foreach ($step in $plan.steps) {
     $stepIndex++
@@ -98,6 +112,7 @@ foreach ($step in $plan.steps) {
     $maxRetries = if ($null -ne $step.maxRetries) { [int]$step.maxRetries } elseif ([bool]$plan.safetyMode) { [int]$plan.maxRetries } else { 0 }
     do {
         $attempt++
+        $failure = $null
         # tdl 是原生 exe。PowerShell 5.1 的 `& exe 2>&1 | ForEach-Object` 在子进程退出后
         # 可能因 tdl 子进程仍持有 stdout 句柄而永久阻塞（表现为下载到最后一步卡死）；
         # 而 Start-Process -ArgumentList 会把含空格/引号/{{}} 的参数拆散（tdl 报 unclosed action）。
@@ -125,49 +140,60 @@ foreach ($step in $plan.steps) {
         }
         $psi.Arguments = ($argStrings -join ' ')
         $proc = [System.Diagnostics.Process]::Start($psi)
-        $exitCode = 0
-        # 异步读 stdout，避免死锁（子进程输出超过管道缓冲时会阻塞直到有人读）。
-        $outTask = $proc.StandardOutput.ReadToEndAsync()
-        $errText = $proc.StandardError.ReadToEnd()
-        $proc.WaitForExit()
-        $exitCode = $proc.ExitCode
-        $null = $outTask.Wait()
-        $outLines = [string]$outTask.Result
-        foreach ($line in ($outLines -split "`r?`n")) {
-            if ([string]::IsNullOrEmpty($line)) { continue }
-            Write-Output $line
-            if ($StdoutLog) {
-                try { Add-Content -LiteralPath $StdoutLog -Value $line -Encoding UTF8 } catch { }
-            }
-            Update-WorkerProgress $state $trackers $line
-            if ((Get-Date) -ge $nextStateWrite) {
-                Write-WorkerState $state $statePath
-                $nextStateWrite = (Get-Date).AddMilliseconds(350)
-            }
-        }
-        if ([string]$errText) {
-            foreach ($line in ([string]$errText -split "`r?`n")) {
-                if ([string]::IsNullOrEmpty($line)) { continue }
-                $line = '[stderr] ' + $line
-                Write-Output $line
-                if ($StdoutLog) {
-                    try { Add-Content -LiteralPath $StdoutLog -Value $line -Encoding UTF8 } catch { }
+        try {
+            # Read both pipes while TDL runs, including carriage-return progress lines.
+            $pipes = @(
+                @{reader=$proc.StandardOutput; log=$StdoutLog; prefix=''; progress=$true},
+                @{reader=$proc.StandardError; log=if ($StderrLog) {$StderrLog} else {$StdoutLog}; prefix='[stderr] '; progress=$false}
+            )
+            foreach ($pipe in $pipes) { $pipe.read = $pipe.reader.ReadLineAsync() }
+            $exitDrainDeadline = $null
+            while ($true) {
+                $pending = @($pipes | Where-Object { $null -ne $_.read })
+                if (-not $pending.Count) { break }
+                if ($proc.HasExited) {
+                    if ($null -eq $exitDrainDeadline) { $exitDrainDeadline = [DateTime]::UtcNow.AddSeconds(2) }
+                    if ([DateTime]::UtcNow -ge $exitDrainDeadline) { break }
+                }
+                $reads = [System.Threading.Tasks.Task[]]@($pending | ForEach-Object { $_.read })
+                $null = [System.Threading.Tasks.Task]::WaitAny($reads,100)
+                foreach ($pipe in $pending) {
+                    if (-not $pipe.read.IsCompleted) { continue }
+                    $line = $pipe.read.GetAwaiter().GetResult()
+                    $pipe.read = $null
+                    if ($null -eq $line) { continue }
+                    $pipe.read = $pipe.reader.ReadLineAsync()
+                    if ($line.Length -eq 0) { continue }
+                    $candidate = Get-TdlFailure (Remove-TerminalControl $line)
+                    if ($candidate -and (-not $failure -or $candidate.terminal)) { $failure = $candidate }
+                    Write-Output ($pipe.prefix + $line)
+                    if ($pipe.log) {
+                        try { Add-Content -LiteralPath $pipe.log -Value $line -Encoding UTF8 } catch { }
+                    }
+                    if ($pipe.progress) { Update-WorkerProgress $state $trackers $line }
+                    if ((Get-Date) -ge $nextStateWrite) {
+                        Write-WorkerState $state $statePath
+                        $nextStateWrite = (Get-Date).AddMilliseconds(350)
+                    }
                 }
             }
+            $proc.WaitForExit()
+            $exitCode = $proc.ExitCode
+        } finally {
+            $proc.Dispose()
         }
-        $proc.Dispose()
         Update-WorkerProgress $state $trackers ''
         Write-WorkerState $state $statePath
-        if ($exitCode -ne 0 -and $attempt -le $maxRetries) {
+        if ($exitCode -ne 0 -and -not ($failure -and $failure.terminal) -and $attempt -le $maxRetries) {
             $state.retries = [int]$state.retries + 1
             $state.warnings = @("步骤失败，正在进行第 $attempt 次自动重试。")
             Write-WorkerState $state $statePath
             Write-AppLog "步骤失败，5 秒后自动重试（$attempt/$maxRetries）..."
             Start-Sleep -Seconds 5
         }
-    } while ($exitCode -ne 0 -and $attempt -le $maxRetries)
+    } while ($exitCode -ne 0 -and -not ($failure -and $failure.terminal) -and $attempt -le $maxRetries)
 
-    if ($exitCode -ne 0 -and [bool]$step.optional) {
+    if ($exitCode -ne 0 -and [bool]$step.optional -and -not ($failure -and $failure.terminal)) {
         $state.warnings = @($state.warnings) + @('有一条链接的预分析未成功；下载仍会继续，文件会在实际下载时补入清单。')
         if ($null -ne $step.metadataSpec) {
             $inventoryFinished++
@@ -181,9 +207,9 @@ foreach ($step in $plan.steps) {
         $state.phase = 'failed'
         $state.phaseLabel = "步骤失败：$($step.title)"
         $state.exitCode = $exitCode
-        $state.exitReason = 'tdl-step-failed'
+        $state.exitReason = if ($failure) { $failure.code } else { 'tdl-step-failed' }
         $state.finishedAt = (Get-Date).ToString('o')
-        $state.warnings = @("tdl 退出码：$exitCode。可以保留现有文件后重新开始，已完成项目会被跳过。")
+        $state.warnings = if ($failure) { @($failure.message) } else { @("tdl 退出码：$exitCode。可展开原始 tdl 日志查看错误详情。") }
         Write-WorkerState $state $statePath
         Write-Error "步骤“$($step.title)”失败，退出码：$exitCode"
         exit $exitCode

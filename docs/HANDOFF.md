@@ -1,10 +1,10 @@
 # TG 本地媒体下载器：开发交接
 
-交接日期：2026-08-22
+更新日期：2026-12-18
 
 ## 一句话说明
 
-这是一个面向普通用户的非官方本地 Telegram 媒体下载器：使用原创 HTML/CSS/JavaScript WebUI 和 Windows 控制层，调用未修改的 `iyear/tdl v0.20.3` 完成登录、消息定位、频道导出和并发下载。
+这是一个面向普通用户的非官方本地 Telegram 媒体下载器：使用原创 HTML/CSS/JavaScript WebUI 和 Windows 控制层，调用未修改的 `iyear/tdl v0.20.4` 完成登录、消息定位、频道导出和并发下载。
 
 它不是 Telegram 客户端，也不是 tdl fork。当前定位是 Windows Preview；跨平台目标见 [CROSS_PLATFORM_ROADMAP.md](./CROSS_PLATFORM_ROADMAP.md)。
 
@@ -14,11 +14,11 @@
 - 启动：双击 `TG下载器.cmd`
 - 停止：页面底部关闭，或双击 `关闭WebUI.cmd`
 - 本地地址：`http://127.0.0.1:17321/`
-- tdl：`0.20.3`，commit `9359aa2`，Go `1.25.8 windows/amd64`
-- tdl EXE SHA-256：`e451a5d78b1dc94c436aba7245efbc7ac95deef1aacc9a014d3dc055a87c6169`
-- 已生成朋友测试包：`dist/TG本地媒体下载器-v0.4.1-windows-x64.zip`
-- 测试包 SHA-256：`24a8bdee1efab4f3a1080421ef5b14459e22d43eb89e021e744cf576fdf28b58`
-- 包内 20 个清单文件已复算通过，并从白名单暂存目录在隔离端口成功启动。
+- tdl：`0.20.4`，commit `9d7d49e`，Go `1.25.8 windows/amd64`
+- tdl EXE SHA-256：`2c4057446d95fb0ebefe3ac6d81bf534b5b34363d01109c64aae1c3143cee56b`
+- 已生成朋友测试包：`dist/TG本地媒体下载器-v0.4.2-windows-x64.zip`
+- 测试包 SHA-256 位于同名 `.zip.sha256.txt` 中。
+- 包内 21 个清单文件已复算通过，并从白名单暂存目录在隔离端口成功启动。
 
 当前工作区 `data/tdl` 内含真实 Telegram session。它只用于本机运行，绝不能提交、上传、复制进测试包或交给其他开发者。
 
@@ -202,7 +202,7 @@ P1 完成定义：新用户不看终端即可登录、下载、退出并重新�
 
 ```powershell
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass `
-  -File .\packaging\Build-Portable.ps1 -Version 0.4.1
+  -File .\packaging\Build-Portable.ps1 -Version 0.4.2
 ```
 
 输出位于 `dist`，同时生成 ZIP SHA-256 sidecar。打包脚本采用明确白名单复制，并扫描已知本机信息；不要改为“压缩整个工作区”。

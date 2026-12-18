@@ -1,6 +1,6 @@
 ﻿param(
     [ValidatePattern('^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$')]
-    [string]$Version = '0.4.1'
+    [string]$Version = '0.4.2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,7 +11,7 @@ $stagePath = Join-Path $temporaryRoot $packageName
 $distPath = Join-Path $workspace 'dist'
 $zipPath = Join-Path $distPath ($packageName + '.zip')
 $checksumPath = $zipPath + '.sha256.txt'
-$expectedTdlHash = 'E451A5D78B1DC94C436ABA7245EFBC7AC95DEEF1AACC9A014D3DC055A87C6169'
+$expectedTdlHash = '2C4057446D95FB0EBEFE3AC6D81BF534B5B34363D01109C64AAE1C3143CEE56B'
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 
 function Assert-ChildPath {
@@ -110,7 +110,7 @@ $cleanConfig = [ordered]@{
     takeout = $false
 } | ConvertTo-Json
 [System.IO.File]::WriteAllText((Join-Path $stagePath 'config.json'),$cleanConfig + [Environment]::NewLine,$utf8)
-[System.IO.File]::WriteAllText((Join-Path $stagePath 'VERSION.txt'),"TG Local Downloader $Version`r`ntdl 0.20.3 (9359aa2)`r`n",$utf8)
+[System.IO.File]::WriteAllText((Join-Path $stagePath 'VERSION.txt'),"TG Local Downloader $Version`r`ntdl 0.20.4 (9d7d49e)`r`n",$utf8)
 
 $forbiddenTopLevel = @('data','downloads','exports','logs','_audit_sources','_package_temp','.playwright-cli')
 foreach ($name in $forbiddenTopLevel) {

@@ -30,7 +30,7 @@
 
 整频道模式会先把媒体消息索引导出到 `exports`，随后执行并发下载。中断后再次运行时会优先继续未完成任务，并跳过同名同大小的文件。
 
-Telegram 的一条普通消息只包含一个媒体；相册实际是多条具有同一 `GroupedID` 的消息。启用“补全相册内容”后，tdl 会读取相邻消息并下载同一相册的全部媒体。tdl v0.20.3 源码按 Telegram 单相册最多 10 个媒体设计；如果频道连续发布更多图片，Telegram 通常已经把它们拆成多个相册，需要分别提供链接或使用消息 ID 范围。
+Telegram 的一条普通消息只包含一个媒体；相册实际是多条具有同一 `GroupedID` 的消息。启用“补全相册内容”后，tdl 会读取相邻消息并下载同一相册的全部媒体。tdl v0.20.4 源码按 Telegram 单相册最多 10 个媒体设计；如果频道连续发布更多图片，Telegram 通常已经把它们拆成多个相册，需要分别提供链接或使用消息 ID 范围。
 
 ## 推荐速度参数
 
@@ -90,15 +90,15 @@ WebUI 会优先读取这里保存的代理；留空时会尝试读取 Windows �
 
 不过，Telegram 的 [API Terms of Service](https://core.telegram.org/api/terms) 要求面向终端用户发布的第三方应用取得自己的 `api_id`。因此本仓库应先以 **unofficial Windows Preview / tdl frontend** 的身份发布源码和测试包；若后续把它作为独立正式客户端发行，需要先决定由上游 tdl支持自定义应用凭据，还是维护经过审计的小型 tdl 分支。任何个人 `api_hash` 都不得直接提交到仓库、日志或 Release。
 
-下载引擎为未修改的 tdl v0.20.3，发布包 SHA-256 为：
+下载引擎为未修改的 tdl v0.20.4，发布包 SHA-256 为：
 
 ```text
-a908fe0e8aef387e50f3861ddcbd4f47b9c915153845ab05017a66478c0c530b
+3f219779c07a4be628c34491b9910c18a3b0a0ca0b0aa4f283bb83ab33b007c8
 ```
 
 版本来源、提交号和上游许可见 `third_party/tdl`。tdl 使用 AGPL-3.0；本项目只是通过独立进程调用未修改的上游二进制，没有复制或修改其源码。
 
-上游 EXE 没有 Authenticode 数字签名。若 Windows 首次运行弹出信誉提示，请先核对 `third_party/tdl/SOURCE.txt` 中的版本和发布包哈希；本次交付已对该 EXE 运行 Microsoft Defender 扫描并正常通过。
+上游 EXE 没有 Authenticode 数字签名。若 Windows 首次运行弹出信誉提示，请先核对 `third_party/tdl/SOURCE.txt` 中的版本和发布包哈希。
 
 本工具只应用于你有权访问和保存的频道、群组与消息。它不会绕过 Telegram 的访问控制。
 

@@ -80,7 +80,7 @@ try {
 
     if (-not $ready) {
         $detail = if (Test-Path -LiteralPath $stderrPath) { Get-Content -LiteralPath $stderrPath -Raw -ErrorAction SilentlyContinue } else { '' }
-        throw "本地 WebUI 启动失败。$detail"
+        throw "本地 WebUI 启动失败。日志：$stderrPath`n$detail"
     }
 
     Open-WebUi $selectedPort

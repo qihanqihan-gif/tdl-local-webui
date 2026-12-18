@@ -26,14 +26,14 @@ jobs:
 
       - name: Run release tests and build portable package
         shell: powershell
-        run: .\tests\Test-Release.ps1 -Version 0.4.1-ci
+        run: .\tests\Test-Release.ps1 -Version 0.4.2-ci
 
       - name: Upload test package
         uses: actions/upload-artifact@v4
         with:
           name: TG-local-downloader-windows-x64-ci
           path: |
-            dist/*-v0.4.1-ci-windows-x64.zip
-            dist/*-v0.4.1-ci-windows-x64.zip.sha256.txt
+            dist/*-v0.4.2-ci-windows-x64.zip
+            dist/*-v0.4.2-ci-windows-x64.zip.sha256.txt
           if-no-files-found: error
           retention-days: 7
